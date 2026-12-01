@@ -11,6 +11,8 @@ export default function piCnIdeExtension(pi: ExtensionAPI) {
   const workspace = new WorkspaceManager(process.cwd());
   let activeLayout: IdeLayoutComponent | null = null;
   let streamingText = "";
+  let generationStartMs = 0;
+  let generatedChars = 0;
 
   function syncStatus(ctx: ExtensionContext): void {
     if (!activeLayout) return;
@@ -41,6 +43,12 @@ export default function piCnIdeExtension(pi: ExtensionAPI) {
 
   async function launchIde(ctx: ExtensionContext): Promise<void> {
     if (activeLayout || !ctx.hasUI) return;
+
+    // 隐藏原版底部英文 footer
+    ctx.ui.setFooter(() => ({
+      render: () => [],
+      invalidate() {},
+    }));
 
     await ctx.ui.custom((tui, _theme, _kb, done) => {
       const layout = new IdeLayoutComponent({
@@ -125,9 +133,11 @@ export default function piCnIdeExtension(pi: ExtensionAPI) {
     }
   });
 
-  // 2. 监听流式回复，实时渲染到中间 Pi 主对话区
+  // 2. 监听流式回复与工具执行，实时渲染到中间 Pi 主对话区并统计真实 tok/s
   pi.on("agent_start", async (_event, ctx) => {
     streamingText = "";
+    generatedChars = 0;
+    generationStartMs = Date.now();
     syncStatus(ctx);
   });
 
@@ -136,8 +146,24 @@ export default function piCnIdeExtension(pi: ExtensionAPI) {
     const ev = event.assistantMessageEvent;
     if (ev.type === "text_delta") {
       streamingText += ev.delta;
+      generatedChars += ev.delta.length;
+      const elapsedSec = Math.max(0.1, (Date.now() - generationStartMs) / 1000);
+      const estTokens = Math.round(generatedChars / 3);
+      activeLayout.rightPanel.updateMetrics({
+        outputTokens: estTokens,
+        tokensPerSec: Number((estTokens / elapsedSec).toFixed(1)),
+      });
       activeLayout.setStreamingAssistantMessage(streamingText);
     }
+  });
+
+  pi.on("tool_execution_start", async (event) => {
+    activeLayout?.appendChatMessage(`🔧 正在执行工具: ${event.toolName}...`);
+  });
+
+  pi.on("tool_execution_end", async (event) => {
+    const mark = event.isError ? "❌" : "✅";
+    activeLayout?.appendChatMessage(`${mark} 工具完成: ${event.toolName}`);
   });
 
   pi.on("agent_end", async (_event, ctx) => {

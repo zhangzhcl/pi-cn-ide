@@ -1,5 +1,6 @@
 import {
   type Component,
+  CURSOR_MARKER,
   type Focusable,
   matchesKey,
   type TuiMouseEvent,
@@ -223,13 +224,17 @@ export class IdeLayoutComponent implements Component, Focusable {
       );
     }
 
-    // 输入框
+    // 输入框（将 CURSOR_MARKER 放在文字紧后方，避免被 truncateToWidth 截断）
     lines.push(`${ANSI.gray}├${"─".repeat(innerW)}┤${ANSI.reset}`);
-    const promptLine = this.inputBuffer
-      ? `${ANSI.cyan}> ${ANSI.reset}${this.inputBuffer}_`
+    const cursor = this.focused && !this.fileModal.getIsOpen() ? CURSOR_MARKER : "";
+    const rawPrompt = this.inputBuffer
+      ? `${ANSI.cyan}> ${ANSI.reset}${this.inputBuffer}`
       : `${ANSI.gray}> 问 Pi 任何问题...${ANSI.reset}`;
+    const truncatedPrompt = truncateToWidth(rawPrompt, Math.max(1, innerW - 1));
+    const promptVisW = visibleWidth(truncatedPrompt);
+    const promptPad = promptVisW < innerW ? " ".repeat(innerW - promptVisW) : "";
     lines.push(
-      `${ANSI.gray}│${ANSI.reset}${padRightVisible(promptLine, innerW)}${ANSI.gray}│${ANSI.reset}`,
+      `${ANSI.gray}│${ANSI.reset}${truncatedPrompt}${cursor}${promptPad}${ANSI.gray}│${ANSI.reset}`,
     );
     lines.push(`${ANSI.gray}├${"─".repeat(innerW)}┤${ANSI.reset}`);
 

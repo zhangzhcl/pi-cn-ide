@@ -65,13 +65,13 @@ export class RightPanelComponent implements Component {
   private onRequestRender: () => void;
 
   private metrics: TokenMetrics = {
-    contextUsed: 14200,
+    contextUsed: 0,
     contextTotal: 200000,
-    totalTokens: 11400,
-    inputTokens: 2800,
-    outputTokens: 8600,
-    cacheHitRate: 82,
-    tokensPerSec: 68.4,
+    totalTokens: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheHitRate: 0,
+    tokensPerSec: 0,
   };
 
   private mcpServices: McpServiceInfo[] = [
