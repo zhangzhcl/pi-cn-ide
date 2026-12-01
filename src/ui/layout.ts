@@ -176,10 +176,6 @@ export class IdeLayoutComponent implements Component, Focusable {
   }
 
   public handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
-    if (this.fileModal.getIsOpen()) {
-      return { handled: true };
-    }
-
     if (event.x < this.leftWidth) {
       return this.fileTree.handleMouse(event);
     }
@@ -191,6 +187,10 @@ export class IdeLayoutComponent implements Component, Focusable {
         ...event,
         x: event.x - rightStart,
       });
+    }
+
+    if (this.fileModal.getIsOpen()) {
+      return { handled: true };
     }
 
     return undefined;
