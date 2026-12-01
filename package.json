@@ -1,0 +1,20 @@
+{
+  "name": "pi-cn-ide",
+  "version": "1.0.0",
+  "description": "中文三栏终端ide",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "tui",
+    "chinese-ide"
+  ],
+  "license": "MIT",
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "dependencies": {
+    "@earendil-works/pi-tui": "latest"
+  }
+}
