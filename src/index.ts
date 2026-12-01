@@ -144,7 +144,7 @@ export default function piCnIdeExtension(pi: ExtensionAPI) {
   pi.on("message_update", async (event) => {
     if (!activeLayout) return;
     const ev = event.assistantMessageEvent;
-    if (ev.type === "text_delta") {
+    if (ev.type === "text_delta" || ev.type === "thinking_delta") {
       streamingText += ev.delta;
       generatedChars += ev.delta.length;
       const elapsedSec = Math.max(0.1, (Date.now() - generationStartMs) / 1000);
@@ -158,12 +158,16 @@ export default function piCnIdeExtension(pi: ExtensionAPI) {
   });
 
   pi.on("tool_execution_start", async (event) => {
-    activeLayout?.appendChatMessage(`🔧 正在执行工具: ${event.toolName}...`);
+    activeLayout?.appendChatMessage(`\x1b[33m⚡ ${event.toolName}: 开始执行...\x1b[0m`);
+  });
+
+  pi.on("tool_execution_update", async (event) => {
+    activeLayout?.appendChatMessage(`\x1b[36m⏳ ${event.toolName}: 执行中...\x1b[0m`);
   });
 
   pi.on("tool_execution_end", async (event) => {
-    const mark = event.isError ? "❌" : "✅";
-    activeLayout?.appendChatMessage(`${mark} 工具完成: ${event.toolName}`);
+    const mark = event.isError ? "\x1b[31m❌" : "\x1b[32m✅";
+    activeLayout?.appendChatMessage(`${mark} ${event.toolName}: 完成\x1b[0m`);
   });
 
   pi.on("agent_end", async (_event, ctx) => {

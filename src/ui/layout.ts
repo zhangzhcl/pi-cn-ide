@@ -234,17 +234,19 @@ export class IdeLayoutComponent implements Component, Focusable {
       );
     }
 
-    // 输入框（将 CURSOR_MARKER 放在文字紧后方，避免被 truncateToWidth 截断）
+    // 输入框（同时输出视觉反色光标块 + CURSOR_MARKER，确保肉眼可见且输入法候选框紧跟）
     lines.push(`${ANSI.gray}├${"─".repeat(innerW)}┤${ANSI.reset}`);
-    const cursor = this.focused && !this.fileModal.getIsOpen() ? CURSOR_MARKER : "";
+    const isInputFocused = this.focused && !this.fileModal.getIsOpen();
+    const visualCursor = isInputFocused ? "\x1b[7m \x1b[0m" : "";
+    const imeMarker = isInputFocused ? CURSOR_MARKER : "";
     const rawPrompt = this.inputBuffer
       ? `${ANSI.cyan}> ${ANSI.reset}${this.inputBuffer}`
       : `${ANSI.gray}> 问 Pi 任何问题...${ANSI.reset}`;
-    const truncatedPrompt = truncateToWidth(rawPrompt, Math.max(1, innerW - 1));
-    const promptVisW = visibleWidth(truncatedPrompt);
+    const truncatedPrompt = truncateToWidth(rawPrompt, Math.max(1, innerW - 2));
+    const promptVisW = visibleWidth(truncatedPrompt) + (isInputFocused ? 1 : 0);
     const promptPad = promptVisW < innerW ? " ".repeat(innerW - promptVisW) : "";
     lines.push(
-      `${ANSI.gray}│${ANSI.reset}${truncatedPrompt}${cursor}${promptPad}${ANSI.gray}│${ANSI.reset}`,
+      `${ANSI.gray}│${ANSI.reset}${truncatedPrompt}${imeMarker}${visualCursor}${promptPad}${ANSI.gray}│${ANSI.reset}`,
     );
     lines.push(`${ANSI.gray}├${"─".repeat(innerW)}┤${ANSI.reset}`);
 
