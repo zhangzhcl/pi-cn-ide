@@ -7,6 +7,7 @@ import {
   type TuiMouseEventResult,
   truncateToWidth,
   visibleWidth,
+  wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 import type { WorkspaceManager } from "../workspace.js";
 import { FileModalComponent } from "./file-modal.js";
@@ -216,7 +217,16 @@ export class IdeLayoutComponent implements Component, Focusable {
 
     // 预留：顶部边框(1) + 输入框(3) + 状态条(1) + 底部边框(1) = 6
     const chatRows = Math.max(2, height - 6);
-    const visibleMsgs = this.chatMessages.slice(-chatRows);
+    const wrappedLines: string[] = [];
+    for (const msg of this.chatMessages) {
+      const parts = wrapTextWithAnsi(msg, innerW);
+      if (parts.length === 0) {
+        wrappedLines.push("");
+      } else {
+        wrappedLines.push(...parts);
+      }
+    }
+    const visibleMsgs = wrappedLines.slice(-chatRows);
     for (let i = 0; i < chatRows; i++) {
       const msg = visibleMsgs[i] ?? "";
       lines.push(
@@ -263,6 +273,7 @@ export class IdeLayoutComponent implements Component, Focusable {
     // 若代码浮窗打开，直接在中间栏居中替换对应行，保证等高等宽且不黑屏
     if (this.fileModal.getIsOpen()) {
       const modalW = Math.max(30, centerW - 4);
+      this.fileModal.setHeight(Math.max(18, Math.floor(h * 0.65)));
       const modalLines = this.fileModal.render(modalW);
       const startRow = Math.max(1, Math.floor((h - modalLines.length) / 2));
       const padLeft = Math.max(0, Math.floor((centerW - 2 - modalW) / 2));

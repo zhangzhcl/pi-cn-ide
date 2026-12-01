@@ -173,7 +173,8 @@ export class FileTreeComponent implements Component {
     const localRow = event.y - 1; // 减去顶部边框
 
     if (event.type === "wheel") {
-      const delta = event.button === "wheelUp" ? -2 : 2;
+      const deltaY = (event as { deltaY?: number }).deltaY ?? 0;
+      const delta = deltaY < 0 ? -2 : 2;
       const maxScroll = Math.max(0, this.flatNodes.length - (innerHeight - this.treeStartRowIndex));
       this.scrollOffset = Math.max(0, Math.min(maxScroll, this.scrollOffset + delta));
       this.onRequestRender();
@@ -263,9 +264,13 @@ export class FileTreeComponent implements Component {
           : ` ${ANSI.yellow}(${node.gitStatus})${ANSI.reset}`
         : "";
       const nameColor = node.isDirectory ? ANSI.blue : "";
-      const rowText = `${indent}${icon} ${nameColor}${node.name}${ANSI.reset}${statusBadge}`;
-      const prefix = nodeIdx === this.selectedIndex ? ANSI.bgSelected : "";
-      bodyLines.push(`${prefix}${padRightVisible(rowText, innerW)}${ANSI.reset}`);
+      const rowText = `${indent}${icon} ${nameColor}${node.name}${statusBadge}`;
+      const padded = padRightVisible(rowText, innerW);
+      if (nodeIdx === this.selectedIndex) {
+        bodyLines.push(`${ANSI.bgSelected}${padded}${ANSI.reset}`);
+      } else {
+        bodyLines.push(`${padded}${ANSI.reset}`);
+      }
     }
 
     for (let i = 0; i < innerH; i++) {

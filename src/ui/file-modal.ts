@@ -59,6 +59,7 @@ export class FileModalComponent implements Component, Focusable {
   private scrollOffset = 0;
   private dirty = false;
   private statusMessage = "";
+  private modalHeight = 18;
 
   private onClose: () => void;
   private onSaved?: (filePath: string) => void;
@@ -72,6 +73,10 @@ export class FileModalComponent implements Component, Focusable {
 
   public getIsOpen(): boolean {
     return this.isOpen;
+  }
+
+  public setHeight(height: number): void {
+    this.modalHeight = Math.max(18, height);
   }
 
   public openFile(filePath: string): void {
@@ -208,7 +213,7 @@ export class FileModalComponent implements Component, Focusable {
     if (!this.isOpen) return [];
     const w = Math.max(40, width);
     const innerW = w - 2;
-    const bodyRows = 14;
+    const bodyRows = Math.max(14, this.modalHeight - 4);
     const out: string[] = [];
 
     const fileName = path.basename(this.filePath) || "未命名";
