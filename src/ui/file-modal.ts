@@ -237,10 +237,18 @@ export class FileModalComponent implements Component, Focusable {
 
       const lineNo = String(lineIdx + 1).padStart(3, " ");
       const rawLine = this.lines[lineIdx] ?? "";
-      const highlighted = highlightLine(rawLine);
       const isCursorLine = lineIdx === this.cursorRow;
+      let displayLine: string;
+      if (isCursorLine && this.focused) {
+        const before = rawLine.slice(0, this.cursorCol);
+        const ch = rawLine[this.cursorCol] ?? " ";
+        const after = rawLine.slice(this.cursorCol + 1);
+        displayLine = `${highlightLine(before)}\x1b[7m${ch}\x1b[0m${highlightLine(after)}`;
+      } else {
+        displayLine = highlightLine(rawLine);
+      }
       const bg = isCursorLine ? ANSI.bgCursorLine : ANSI.bgModal;
-      const rowContent = `${ANSI.gray}${lineNo} ${ANSI.reset}${highlighted}`;
+      const rowContent = `${ANSI.gray}${lineNo} ${ANSI.reset}${displayLine}`;
 
       out.push(
         `${ANSI.cyan}│${ANSI.reset}${bg}${padRightVisible(rowContent, innerW)}${ANSI.reset}${ANSI.cyan}│${ANSI.reset}`,
