@@ -1,6 +1,5 @@
 import {
   type Component,
-  CURSOR_MARKER,
   type Focusable,
   matchesKey,
   type TuiMouseEvent,
@@ -224,12 +223,11 @@ export class IdeLayoutComponent implements Component, Focusable {
       );
     }
 
-    // 输入框（附带 CURSOR_MARKER 以支持中文输入法候选框定位）
+    // 输入框
     lines.push(`${ANSI.gray}├${"─".repeat(innerW)}┤${ANSI.reset}`);
-    const cursor = this.focused && !this.fileModal.getIsOpen() ? CURSOR_MARKER : "";
     const promptLine = this.inputBuffer
-      ? `${ANSI.cyan}> ${ANSI.reset}${this.inputBuffer}${cursor}`
-      : `${ANSI.gray}> 问 Pi 任何问题...${ANSI.reset}${cursor}`;
+      ? `${ANSI.cyan}> ${ANSI.reset}${this.inputBuffer}_`
+      : `${ANSI.gray}> 问 Pi 任何问题...${ANSI.reset}`;
     lines.push(
       `${ANSI.gray}│${ANSI.reset}${padRightVisible(promptLine, innerW)}${ANSI.gray}│${ANSI.reset}`,
     );
