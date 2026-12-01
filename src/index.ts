@@ -141,6 +141,7 @@ export default function piCnIdeExtension(pi: ExtensionAPI) {
   });
 
   pi.on("agent_end", async (_event, ctx) => {
+    activeLayout?.finishStreamingAssistantMessage();
     syncStatus(ctx);
   });
 

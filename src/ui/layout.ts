@@ -1,5 +1,6 @@
 import {
   type Component,
+  CURSOR_MARKER,
   type Focusable,
   matchesKey,
   type TuiMouseEvent,
@@ -103,25 +104,23 @@ export class IdeLayoutComponent implements Component, Focusable {
     this.onRequestRender();
   }
 
+  private streamingStartIndex = -1;
+
   public setStreamingAssistantMessage(text: string): void {
     const lines = text.split(/\r?\n/);
-    const prefix = "🤖 ";
-    const formatted = lines.map((l, idx) => (idx === 0 ? `${prefix}${l}` : `   ${l}`));
-    // 替换最后一条流式消息或追加
-    if (this.chatMessages.length > 0 && this.chatMessages[this.chatMessages.length - 1].startsWith("🤖 ")) {
-      // 移除旧的流式块
-      while (
-        this.chatMessages.length > 0 &&
-        (this.chatMessages[this.chatMessages.length - 1].startsWith("🤖 ") ||
-          this.chatMessages[this.chatMessages.length - 1].startsWith("   "))
-      ) {
-        this.chatMessages.pop();
-      }
+    if (this.streamingStartIndex === -1) {
+      this.streamingStartIndex = this.chatMessages.length;
+    } else {
+      this.chatMessages.splice(this.streamingStartIndex);
     }
-    for (const f of formatted) {
-      this.chatMessages.push(f);
+    for (const l of lines) {
+      this.chatMessages.push(l);
     }
     this.onRequestRender();
+  }
+
+  public finishStreamingAssistantMessage(): void {
+    this.streamingStartIndex = -1;
   }
 
   public handleInput(data: string): void {
@@ -225,11 +224,12 @@ export class IdeLayoutComponent implements Component, Focusable {
       );
     }
 
-    // 输入框
+    // 输入框（附带 CURSOR_MARKER 以支持中文输入法候选框定位）
     lines.push(`${ANSI.gray}├${"─".repeat(innerW)}┤${ANSI.reset}`);
+    const cursor = this.focused && !this.fileModal.getIsOpen() ? CURSOR_MARKER : "";
     const promptLine = this.inputBuffer
-      ? `${ANSI.cyan}> ${ANSI.reset}${this.inputBuffer}`
-      : `${ANSI.gray}> 问 Pi 任何问题...${ANSI.reset}`;
+      ? `${ANSI.cyan}> ${ANSI.reset}${this.inputBuffer}${cursor}`
+      : `${ANSI.gray}> 问 Pi 任何问题...${ANSI.reset}${cursor}`;
     lines.push(
       `${ANSI.gray}│${ANSI.reset}${padRightVisible(promptLine, innerW)}${ANSI.gray}│${ANSI.reset}`,
     );
