@@ -1,4 +1,8 @@
-import { type ExtensionAPI, isToolCallEventType } from "@earendil-works/pi-coding-agent";
+import {
+  type ExtensionAPI,
+  type ExtensionContext,
+  isToolCallEventType,
+} from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { IdeLayoutComponent } from "./ui/layout.js";
 import { WorkspaceManager } from "./workspace.js";
@@ -6,6 +10,103 @@ import { WorkspaceManager } from "./workspace.js";
 export default function piCnIdeExtension(pi: ExtensionAPI) {
   const workspace = new WorkspaceManager(process.cwd());
   let activeLayout: IdeLayoutComponent | null = null;
+  let streamingText = "";
+
+  function syncStatus(ctx: ExtensionContext): void {
+    if (!activeLayout) return;
+    const modelId = ctx.model?.id ?? "未选择模型";
+    const thinking = pi.getThinkingLevel();
+    const thinkingMap: Record<string, string> = {
+      off: "关",
+      minimal: "极简",
+      low: "低",
+      medium: "中",
+      high: "高",
+      xhigh: "极高",
+    };
+    const usage = ctx.getContextUsage();
+    activeLayout.statusBar.update({
+      modelName: modelId,
+      thinkingLevel: thinkingMap[thinking] ?? thinking,
+      contextUsed: usage?.tokens ?? 0,
+      contextTotal: usage?.contextWindow ?? 200000,
+    });
+    if (usage) {
+      activeLayout.rightPanel.updateMetrics({
+        contextUsed: usage.tokens ?? 0,
+        contextTotal: usage.contextWindow,
+      });
+    }
+  }
+
+  async function launchIde(ctx: ExtensionContext): Promise<void> {
+    if (activeLayout || !ctx.hasUI) return;
+
+    await ctx.ui.custom((tui, _theme, _kb, done) => {
+      const layout = new IdeLayoutComponent({
+        workspace,
+        onRequestRender: () => tui.requestRender(),
+        onSendPrompt: async (text) => {
+          if (text.startsWith("/cd ")) {
+            const target = text.slice(4).trim();
+            const res = workspace.switchWorkspace(target);
+            layout.appendChatMessage(
+              res.ok ? `✅ 已切换工作区: ${res.path}` : `❌ ${res.error}`,
+            );
+            return;
+          }
+
+          if (text === "/model") {
+            const models = ctx.modelRegistry.getAvailable();
+            if (models.length === 0) {
+              layout.appendChatMessage("❌ 当前没有可用的模型");
+              return;
+            }
+            const items = models.map((m) => `${m.provider}/${m.id}`);
+            const chosen = await ctx.ui.select("选择模型", items);
+            if (chosen) {
+              const target = models.find((m) => `${m.provider}/${m.id}` === chosen);
+              if (target) {
+                const ok = await pi.setModel(target);
+                layout.appendChatMessage(
+                  ok ? `✅ 已切换模型为: ${chosen}` : `❌ 切换模型失败: ${chosen}`,
+                );
+                syncStatus(ctx);
+              }
+            }
+            return;
+          }
+
+          if (text === "/thinking") {
+            const levels = ["off", "minimal", "low", "medium", "high", "xhigh"] as const;
+            const chosen = await ctx.ui.select("选择思考深度", [...levels]);
+            if (chosen) {
+              pi.setThinkingLevel(chosen as (typeof levels)[number]);
+              layout.appendChatMessage(`✅ 思考深度已设置为: ${chosen}`);
+              syncStatus(ctx);
+            }
+            return;
+          }
+
+          if (text === "/exit" || text === "/quit") {
+            done(undefined);
+            return;
+          }
+
+          // 普通对话消息
+          streamingText = "";
+          pi.sendUserMessage(text);
+        },
+      });
+
+      activeLayout = layout;
+      layout.setHeight(Math.max(16, (process.stdout.rows || 28) - 2));
+      syncStatus(ctx);
+      return layout;
+    });
+
+    activeLayout = null;
+  }
 
   // 1. 监听只读工具调用（read / grep / find），防止跨盘符自动乱跳工作区
   pi.on("tool_call", async (event) => {
@@ -24,7 +125,26 @@ export default function piCnIdeExtension(pi: ExtensionAPI) {
     }
   });
 
-  // 2. 注册 switch_workspace 工具，供 LLM 显式请求切换工作区
+  // 2. 监听流式回复，实时渲染到中间 Pi 主对话区
+  pi.on("agent_start", async (_event, ctx) => {
+    streamingText = "";
+    syncStatus(ctx);
+  });
+
+  pi.on("message_update", async (event) => {
+    if (!activeLayout) return;
+    const ev = event.assistantMessageEvent;
+    if (ev.type === "text_delta") {
+      streamingText += ev.delta;
+      activeLayout.setStreamingAssistantMessage(streamingText);
+    }
+  });
+
+  pi.on("agent_end", async (_event, ctx) => {
+    syncStatus(ctx);
+  });
+
+  // 3. 注册 switch_workspace 工具
   pi.registerTool({
     name: "switch_workspace",
     label: "切换工作区",
@@ -48,7 +168,7 @@ export default function piCnIdeExtension(pi: ExtensionAPI) {
     },
   });
 
-  // 3. 注册 /cd <路径> 命令
+  // 4. 注册 /cd 与 /ide 命令
   pi.registerCommand("cd", {
     description: "切换当前 IDE 工作区目录，例如: /cd D:\\Projects\\my-app",
     handler: async (args, ctx) => {
@@ -67,37 +187,17 @@ export default function piCnIdeExtension(pi: ExtensionAPI) {
     },
   });
 
-  // 4. 注册 /ide 命令打开三栏中文终端 IDE 工作台，并在 session_start 时提示
   pi.registerCommand("ide", {
     description: "打开中文三栏终端 IDE 工作台",
     handler: async (_args, ctx) => {
-      await ctx.ui.custom((tui, _theme, _kb, done) => {
-        const layout = new IdeLayoutComponent({
-          workspace,
-          onRequestRender: () => tui.requestRender(),
-          onSendPrompt: (text) => {
-            if (text.startsWith("/cd ")) {
-              const target = text.slice(4).trim();
-              const res = workspace.switchWorkspace(target);
-              layout.appendChatMessage(
-                res.ok ? `✅ 已切换工作区: ${res.path}` : `❌ ${res.error}`,
-              );
-            } else if (text === "/exit" || text === "/quit") {
-              done(undefined);
-            } else {
-              pi.sendUserMessage(text);
-            }
-          },
-        });
-        activeLayout = layout;
-        layout.setHeight(Math.max(16, (process.stdout.rows || 28) - 2));
-        return layout;
-      });
-      activeLayout = null;
+      await launchIde(ctx);
     },
   });
 
+  // 5. 启动 pi 后默认直接进入三栏终端 IDE 工作台
   pi.on("session_start", async (_event, ctx) => {
-    ctx.ui.notify("中文三栏终端 IDE 已就绪，输入 /ide 启动工作台", "info");
+    setTimeout(() => {
+      void launchIde(ctx);
+    }, 50);
   });
 }

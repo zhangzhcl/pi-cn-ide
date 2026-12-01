@@ -1,6 +1,5 @@
 import {
   type Component,
-  compositeTuiLine,
   type Focusable,
   matchesKey,
   type TuiMouseEvent,
@@ -101,6 +100,27 @@ export class IdeLayoutComponent implements Component, Focusable {
   public appendChatMessage(line: string): void {
     this.chatMessages.push(line);
     if (this.chatMessages.length > 200) this.chatMessages.shift();
+    this.onRequestRender();
+  }
+
+  public setStreamingAssistantMessage(text: string): void {
+    const lines = text.split(/\r?\n/);
+    const prefix = "🤖 ";
+    const formatted = lines.map((l, idx) => (idx === 0 ? `${prefix}${l}` : `   ${l}`));
+    // 替换最后一条流式消息或追加
+    if (this.chatMessages.length > 0 && this.chatMessages[this.chatMessages.length - 1].startsWith("🤖 ")) {
+      // 移除旧的流式块
+      while (
+        this.chatMessages.length > 0 &&
+        (this.chatMessages[this.chatMessages.length - 1].startsWith("🤖 ") ||
+          this.chatMessages[this.chatMessages.length - 1].startsWith("   "))
+      ) {
+        this.chatMessages.pop();
+      }
+    }
+    for (const f of formatted) {
+      this.chatMessages.push(f);
+    }
     this.onRequestRender();
   }
 
@@ -237,32 +257,29 @@ export class IdeLayoutComponent implements Component, Focusable {
     const centerLines = this.renderCenterPanel(centerW, h);
     const rightLines = this.rightPanel.render(this.rightWidth);
 
+    // 若代码浮窗打开，直接在中间栏居中替换对应行，保证等高等宽且不黑屏
+    if (this.fileModal.getIsOpen()) {
+      const modalW = Math.max(30, centerW - 4);
+      const modalLines = this.fileModal.render(modalW);
+      const startRow = Math.max(1, Math.floor((h - modalLines.length) / 2));
+      const padLeft = Math.max(0, Math.floor((centerW - 2 - modalW) / 2));
+      const padRight = Math.max(0, centerW - 2 - modalW - padLeft);
+
+      for (let i = 0; i < modalLines.length; i++) {
+        const targetRow = startRow + i;
+        if (targetRow >= 1 && targetRow < centerLines.length - 4) {
+          const inner = `${" ".repeat(padLeft)}${padRightVisible(modalLines[i], modalW)}${" ".repeat(padRight)}`;
+          centerLines[targetRow] = `${ANSI.gray}│${ANSI.reset}${inner}${ANSI.gray}│${ANSI.reset}`;
+        }
+      }
+    }
+
     const composed: string[] = [];
     for (let i = 0; i < h; i++) {
       const l = padRightVisible(leftLines[i] ?? "", this.leftWidth);
       const c = padRightVisible(centerLines[i] ?? "", centerW);
       const r = padRightVisible(rightLines[i] ?? "", this.rightWidth);
       composed.push(`${l}${c}${r}`);
-    }
-
-    // 若代码浮窗打开，居中叠加渲染
-    if (this.fileModal.getIsOpen()) {
-      const modalW = Math.min(72, Math.max(40, centerW + 12));
-      const modalLines = this.fileModal.render(modalW);
-      const startRow = Math.max(1, Math.floor((h - modalLines.length) / 2));
-      const startCol = Math.max(0, Math.floor((totalW - modalW) / 2));
-
-      for (let i = 0; i < modalLines.length; i++) {
-        const targetRow = startRow + i;
-        if (targetRow >= 0 && targetRow < composed.length) {
-          composed[targetRow] = compositeTuiLine(
-            composed[targetRow],
-            modalLines[i],
-            startCol,
-            totalW,
-          );
-        }
-      }
     }
 
     return composed;

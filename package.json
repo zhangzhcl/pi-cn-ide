@@ -14,7 +14,7 @@
       "./src/index.ts"
     ]
   },
-  "dependencies": {
-    "@earendil-works/pi-tui": "latest"
+  "peerDependencies": {
+    "@earendil-works/pi-tui": "*"
   }
 }
